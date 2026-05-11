@@ -1,0 +1,280 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CompanyStatus {
+  NEW
+  RESEARCHED
+  QUALIFIED
+  DRAFTED
+  APPROVED
+  SENT
+  REPLIED
+  REJECTED
+  ARCHIVED
+}
+
+enum DraftStatus {
+  PENDING_REVIEW
+  APPROVED
+  EDITED
+  READY_TO_SEND
+  SENT
+  REJECTED
+  FAILED
+}
+
+enum RunStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  PARTIAL
+}
+
+enum OpportunityStatus {
+  OPEN
+  REVIEW_NEEDED
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum OutreachEventType {
+  GENERATED
+  APPROVED
+  SENT
+  DELIVERED
+  OPENED
+  CLICKED
+  REPLIED
+  FAILED
+}
+
+enum ThreadMessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum DraftVersionSource {
+  GENERATED
+  CHAT_EDIT
+  MANUAL_EDIT
+}
+
+model Company {
+  id                String            @id @default(cuid())
+  name              String
+  domain            String?           @unique
+  website           String?
+  source            String
+  sourceUrl         String?
+  description       String?           @db.Text
+  stage             String?
+  category          String?
+  location          String?
+  companyStatus     CompanyStatus     @default(NEW)
+  discoveredAt      DateTime          @default(now())
+  lastResearchedAt  DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  researchProfiles  ResearchProfile[]
+  contacts          Contact[]
+  opportunities     Opportunity[]
+  emailDrafts       EmailDraft[]
+  feedbackEntries   Feedback[]
+  leadThreads       LeadThread[]
+
+  @@index([source])
+  @@index([companyStatus])
+  @@index([discoveredAt])
+}
+
+model ResearchProfile {
+  id                  String    @id @default(cuid())
+  companyId           String
+  homepageSummary     String?   @db.Text
+  productSummary      String?   @db.Text
+  icp                 String?   @db.Text
+  useCases            String?   @db.Text
+  gtmMaturity         String?
+  opportunitySummary  String?   @db.Text
+  rawNotes            String?   @db.Text
+  sourceEvidence      Json?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  company             Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+model Contact {
+  id            String    @id @default(cuid())
+  companyId     String
+  name          String?
+  role          String?
+  email         String?
+  linkedinUrl   String?
+  xUrl          String?
+  source        String?
+  confidence    Float?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  company       Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  emailDrafts   EmailDraft[]
+
+  @@index([companyId])
+  @@index([email])
+}
+
+model Opportunity {
+  id                    String             @id @default(cuid())
+  companyId             String
+  fitScore              Int                @default(0)
+  timingScore           Int                @default(0)
+  gtmNeedScore          Int                @default(0)
+  personalizationScore  Int                @default(0)
+  riskScore             Int                @default(0)
+  totalScore            Int                @default(0)
+  problem               String?            @db.Text
+  proposedOffer         String?            @db.Text
+  rationale             String?            @db.Text
+  confidence            Float?
+  status                OpportunityStatus  @default(OPEN)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  company               Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([status])
+  @@index([totalScore])
+}
+
+model EmailDraft {
+  id                 String               @id @default(cuid())
+  companyId          String
+  contactId          String?
+  currentSubject     String?
+  currentBody        String               @db.Text
+  currentAngle       String?
+  rationale          String?              @db.Text
+  draftStatus        DraftStatus          @default(PENDING_REVIEW)
+  generatedAt        DateTime             @default(now())
+  approvedAt         DateTime?
+  sentAt             DateTime?
+  activeVersionId    String?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  company            Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contact            Contact?             @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  outreachEvents     OutreachEvent[]
+  versions           EmailDraftVersion[]
+  activeVersion      EmailDraftVersion?   @relation("ActiveDraftVersion", fields: [activeVersionId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([companyId])
+  @@index([contactId])
+  @@index([draftStatus])
+}
+
+model EmailDraftVersion {
+  id                 String               @id @default(cuid())
+  emailDraftId       String
+  subject            String?
+  body               String               @db.Text
+  angle              String?
+  createdFrom        DraftVersionSource   @default(GENERATED)
+  isActive           Boolean              @default(false)
+  createdAt          DateTime             @default(now())
+
+  emailDraft         EmailDraft           @relation(fields: [emailDraftId], references: [id], onDelete: Cascade)
+  activeForDraft     EmailDraft[]         @relation("ActiveDraftVersion")
+
+  @@index([emailDraftId])
+  @@index([isActive])
+}
+
+model LeadThread {
+  id                 String               @id @default(cuid())
+  companyId          String
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  company            Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  messages           LeadThreadMessage[]
+
+  @@index([companyId])
+}
+
+model LeadThreadMessage {
+  id                 String               @id @default(cuid())
+  threadId           String
+  role               ThreadMessageRole
+  content            String               @db.Text
+  createdAt          DateTime             @default(now())
+
+  thread             LeadThread           @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId])
+  @@index([createdAt])
+}
+
+model OutreachEvent {
+  id                 String             @id @default(cuid())
+  emailDraftId       String
+  provider           String?
+  providerMessageId  String?
+  eventType          OutreachEventType
+  payload            Json?
+  createdAt          DateTime           @default(now())
+
+  emailDraft         EmailDraft         @relation(fields: [emailDraftId], references: [id], onDelete: Cascade)
+
+  @@index([emailDraftId])
+  @@index([eventType])
+  @@index([providerMessageId])
+}
+
+model SourceRun {
+  id                 String     @id @default(cuid())
+  source             String
+  status             RunStatus  @default(QUEUED)
+  startedAt          DateTime?
+  finishedAt         DateTime?
+  newCompanies       Int        @default(0)
+  updatedCompanies   Int        @default(0)
+  duplicateCompanies Int        @default(0)
+  notes              String?    @db.Text
+  payload            Json?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  @@index([source])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Feedback {
+  id                 String    @id @default(cuid())
+  companyId          String
+  result             String?
+  responseType       String?
+  rejectionReason    String?   @db.Text
+  learning           String?   @db.Text
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  company            Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
