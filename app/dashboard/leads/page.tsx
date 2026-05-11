@@ -1,10 +1,9 @@
-const leads = [
-  { name: "Arcflow", source: "HN", category: "AI infra", score: 82, status: "Drafted" },
-  { name: "SignalDesk", source: "YC", category: "B2B SaaS", score: 77, status: "Qualified" },
-  { name: "PulseKit", source: "TechCrunch", category: "Health", score: 74, status: "Review needed" },
-];
+import Link from "next/link";
+import { getLeads } from "@/lib/dashboard";
 
-export default function LeadsPage() {
+export default async function LeadsPage() {
+  const leads = await getLeads();
+
   return (
     <main className="mx-auto max-w-7xl px-6 py-8">
       <div className="mb-6 flex items-end justify-between gap-4">
@@ -26,15 +25,25 @@ export default function LeadsPage() {
             </tr>
           </thead>
           <tbody>
-            {leads.map((lead) => (
-              <tr key={lead.name} className="border-t border-white/10">
-                <td className="px-4 py-4 font-semibold">{lead.name}</td>
-                <td className="px-4 py-4 text-white/65">{lead.source}</td>
-                <td className="px-4 py-4 text-white/65">{lead.category}</td>
-                <td className="px-4 py-4">{lead.score}</td>
-                <td className="px-4 py-4 text-white/80">{lead.status}</td>
+            {leads.length === 0 ? (
+              <tr>
+                <td className="px-4 py-8 text-white/50" colSpan={5}>No leads yet.</td>
               </tr>
-            ))}
+            ) : (
+              leads.map((lead) => (
+                <tr key={lead.id} className="border-t border-white/10">
+                  <td className="px-4 py-4 font-semibold">
+                    <Link href={`/dashboard/leads/${lead.id}`} className="transition hover:text-[#7DD3FC]">
+                      {lead.name}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-4 text-white/65">{lead.source}</td>
+                  <td className="px-4 py-4 text-white/65">{lead.category ?? "—"}</td>
+                  <td className="px-4 py-4">{lead.opportunities[0]?.totalScore ?? 0}</td>
+                  <td className="px-4 py-4 text-white/80">{lead.companyStatus}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

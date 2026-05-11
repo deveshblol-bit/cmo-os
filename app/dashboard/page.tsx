@@ -1,17 +1,12 @@
-const stats = [
-  { label: "New leads", value: "128", note: "+14 today" },
-  { label: "Need review", value: "19", note: "drafts waiting" },
-  { label: "Approved", value: "7", note: "ready to send" },
-  { label: "Sent", value: "11", note: "manual sends" },
-];
+import Link from "next/link";
+import { getDashboardStats, getPriorityLeads } from "@/lib/dashboard";
 
-const recentLeads = [
-  { name: "Arcflow", source: "HN", score: 82, status: "Drafted" },
-  { name: "SignalDesk", source: "YC", score: 77, status: "Qualified" },
-  { name: "PulseKit", source: "TechCrunch", score: 74, status: "Review needed" },
-];
+export default async function DashboardPage() {
+  const [stats, recentLeads] = await Promise.all([
+    getDashboardStats(),
+    getPriorityLeads(),
+  ]);
 
-export default function DashboardPage() {
   return (
     <main className="mx-auto max-w-7xl px-6 py-8">
       <div className="mb-8">
@@ -38,22 +33,28 @@ export default function DashboardPage() {
         <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
           <div className="mb-5 flex items-center justify-between">
             <h2 className="text-xl font-bold">Priority leads</h2>
-            <span className="text-sm text-white/50">score-ranked</span>
+            <span className="text-sm text-white/50">live from db</span>
           </div>
           <div className="space-y-4">
-            {recentLeads.map((lead) => (
-              <div key={lead.name} className="rounded-2xl border border-white/10 bg-[#0E1A2B] p-4">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <div className="text-lg font-bold">{lead.name}</div>
-                    <p className="text-sm text-white/55">{lead.source} • {lead.status}</p>
-                  </div>
-                  <div className="rounded-full bg-[#12351C] px-3 py-1 text-sm font-bold text-[#86EFAC]">
-                    {lead.score}
-                  </div>
-                </div>
+            {recentLeads.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-white/10 p-6 text-sm text-white/50">
+                No leads yet.
               </div>
-            ))}
+            ) : (
+              recentLeads.map((lead) => (
+                <Link key={lead.id} href={`/dashboard/leads/${lead.id}`} className="block rounded-2xl border border-white/10 bg-[#0E1A2B] p-4 transition hover:border-white/20">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-lg font-bold">{lead.name}</div>
+                      <p className="text-sm text-white/55">{lead.source} • {lead.status}</p>
+                    </div>
+                    <div className="rounded-full bg-[#12351C] px-3 py-1 text-sm font-bold text-[#86EFAC]">
+                      {lead.score}
+                    </div>
+                  </div>
+                </Link>
+              ))
+            )}
           </div>
         </div>
 
