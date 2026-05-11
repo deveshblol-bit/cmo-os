@@ -3,6 +3,14 @@
     {
       "path": "/api/cron/discover/hn",
       "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron/research",
+      "schedule": "15 9 * * *"
+    },
+    {
+      "path": "/api/cron/draft",
+      "schedule": "30 9 * * *"
     }
   ]
 }
